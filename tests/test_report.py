@@ -200,5 +200,28 @@ class TestReportCLIConfigDiscovery(unittest.TestCase):
             self.assertNotIn("# MyTitle", md)
 
 
+class TestHostileBanner(unittest.TestCase):
+    BANNER = "x\n# heading\n*emph* [link](url) <img src=x> `code`"
+
+    def test_hostile_banner_is_sanitized(self):
+        md = generate_report({
+            "_meta": {},
+            "hosts": {"10.0.0.5": {"open_ports": {"80": self.BANNER}}},
+        }, title="T")
+        line = next(l for l in md.splitlines() if l.startswith("  - `80`"))
+        self.assertEqual(
+            line,
+            "  - `80` HTTP — *x # heading \\*emph\\* \\[link\\](url) "
+            "\\<img src=x\\> \\`code\\`*")
+
+    def test_long_banner_is_capped(self):
+        md = generate_report({
+            "_meta": {},
+            "hosts": {"10.0.0.5": {"open_ports": {"80": "A" * 500}}},
+        }, title="T")
+        line = next(l for l in md.splitlines() if l.startswith("  - `80`"))
+        self.assertLessEqual(len(line), len("  - `80` HTTP — *") + 200 + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
