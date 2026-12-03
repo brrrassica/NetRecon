@@ -86,6 +86,8 @@ def capture_arp() -> dict[str, str]:
         if len(parts) >= 4 and parts[1] == "dev":
             try:
                 idx = parts.index("lladdr")
+                if idx + 1 >= len(parts):
+                    continue
                 macs[parts[0]] = parts[idx + 1]
             except ValueError:
                 continue

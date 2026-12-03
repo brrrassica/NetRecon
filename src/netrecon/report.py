@@ -27,6 +27,15 @@ SERVICE_GUESS = {
 }
 
 
+def _md_escape(text: str) -> str:
+    """Sanitize remote-controlled banner text before Markdown interpolation:
+    drop control characters/newlines and escape Markdown/HTML metacharacters."""
+    text = "".join(ch if ch.isprintable() else " " for ch in text)
+    for ch in ("\\", "`", "*", "[", "]", "<", ">"):
+        text = text.replace(ch, "\\" + ch)
+    return text[:200]
+
+
 def _svc_guess(port: int, extra: dict) -> str:
     if port in extra:
         return str(extra[port])
@@ -58,7 +67,7 @@ def _fmt_host(ip: str, h: dict, extra_svcs: dict) -> str:
         for p in sorted(ports, key=int):
             b = ports[p]
             g = _svc_guess(int(p), extra_svcs)
-            lines.append(f"  - `{p}` {g}" + (f" — *{b}*" if b else ""))
+            lines.append(f"  - `{p}` {g}" + (f" — *{_md_escape(b)}*" if b else ""))
     else:
         lines.append("- No open ports detected (of scanned set)")
     return "\n".join(lines)

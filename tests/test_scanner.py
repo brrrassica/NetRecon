@@ -166,5 +166,17 @@ class ScanE2ETest(unittest.TestCase):
         self.assertEqual(bg.call_args.args[3], set())
 
 
+class CaptureArpTest(unittest.TestCase):
+    def test_truncated_lladdr_line_is_skipped(self):
+        """A line ending in a dangling `lladdr` token must not abort the capture."""
+        from netrecon import scanner as sc
+        out = ("10.0.0.5 dev eth0 lladdr\n"
+               "10.0.0.6 dev eth0 lladdr aa:bb:cc:dd:ee:ff\n")
+        with mock.patch.object(
+                sc.subprocess, "run", return_value=mock.Mock(stdout=out)):
+            macs = sc.capture_arp()
+        self.assertEqual(macs, {"10.0.0.6": "aa:bb:cc:dd:ee:ff"})
+
+
 if __name__ == "__main__":
     unittest.main()
