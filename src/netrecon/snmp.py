@@ -142,8 +142,8 @@ def snmp_walk(target: str, community: str, base_oid: str,
     for _ in range(max_iter):
         pkt = build_getnext(community, cur, reqid)
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(timeout)
         try:
+            s.settimeout(timeout)
             s.sendto(pkt, (target, 161))
             data, _ = s.recvfrom(65535)
         except socket.timeout:

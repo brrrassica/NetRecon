@@ -59,6 +59,18 @@ class _FakeSocket:
         pass
 
 
+class _BadTimeoutSocket:
+    def __init__(self, error):
+        self.error = error
+        self.closed = False
+
+    def settimeout(self, timeout):
+        raise self.error
+
+    def close(self):
+        self.closed = True
+
+
 class TestSnmpWalk(unittest.TestCase):
     def test_walk_column_stops_at_lexicographic_successor(self):
         # sysDescr column -> sysDescr.0, then sibling sysObjectID.0
@@ -114,6 +126,17 @@ class TestSnmpWalk(unittest.TestCase):
             "127.0.0.1", "public", OID_SYSDESCR, timeout=0.1
         )
         arp.assert_called_once_with("127.0.0.1", "public", 0.1)
+
+
+class TestSnmpSocketCleanup(unittest.TestCase):
+    def test_snmp_walk_closes_socket_when_settimeout_raises(self):
+        for error in (TypeError("bad"), ValueError("bad")):
+            with self.subTest(error=type(error).__name__):
+                fake = _BadTimeoutSocket(error)
+                with mock.patch("netrecon.snmp.socket.socket", return_value=fake):
+                    with self.assertRaises(type(error)):
+                        snmp_walk("127.0.0.1", "public", OID_SYSDESCR, timeout="nope")
+                self.assertTrue(fake.closed)
 
 
 class TestBerEncode(unittest.TestCase):
