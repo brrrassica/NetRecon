@@ -126,6 +126,21 @@ class TestUnmappedHostsSummary(unittest.TestCase):
             "**Hosts discovered:** 2 (0 in-scope) — 1 with open service ports", md)
 
 
+class TestExcludedHostsSummary(unittest.TestCase):
+    def test_vendor_count_excludes_configured_ips(self):
+        md = generate_report({
+            "_meta": {
+                "subnets": [{"cidr": "10.0.0.0/24", "label": "Lab"}],
+                "exclude_ips": ["10.0.0.9"],
+            },
+            "hosts": {
+                "10.0.0.5": {"vendor": "Proxmox Server Solutions GmbH"},
+                "10.0.0.9": {"vendor": "Espressif Inc."},
+            },
+        }, title="T")
+        self.assertIn("**MAC vendors resolved:** 1", md)
+
+
 class TestOverlappingSubnets(unittest.TestCase):
     def test_host_appears_in_only_first_matching_subnet(self):
         hosts = {"10.0.0.5": {}}
