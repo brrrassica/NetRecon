@@ -183,5 +183,68 @@ class ScanE2ETest(unittest.TestCase):
         self.assertEqual(bg.call_args.args[3], set())
 
 
+class _BrokenConnectSocket:
+    def __init__(self, *args, **kwargs):
+        self.closed = False
+
+    def connect(self, addr):
+        raise OSError("no route")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
+    def close(self):
+        self.closed = True
+
+
+class _ResetSocket:
+    def __init__(self):
+        self.closed = False
+
+    def settimeout(self, timeout):
+        pass
+
+    def sendall(self, data):
+        raise ConnectionResetError("reset")
+
+    def recv(self, n):
+        raise ConnectionResetError("reset")
+
+    def close(self):
+        self.closed = True
+
+
+class TestSocketCleanup(unittest.TestCase):
+    def test_local_ips_fallback_socket_closes_on_connect_error(self):
+        from netrecon import scanner as sc
+
+        fake = _BrokenConnectSocket()
+        with mock.patch.object(sc, "subprocess") as sp, \
+                mock.patch.object(sc.socket, "socket", return_value=fake):
+            sp.run.side_effect = RuntimeError
+            self.assertEqual(sc.local_ips(), set())
+        self.assertTrue(fake.closed)
+
+    def test_banner_grab_closes_socket_on_sendall_error(self):
+        from netrecon import scanner as sc
+
+        fake = _ResetSocket()
+        with mock.patch.object(sc.socket, "create_connection", return_value=fake):
+            self.assertEqual(sc.banner_grab("127.0.0.1", 41080, 0.2, {41080}), "")
+        self.assertTrue(fake.closed)
+
+    def test_banner_grab_closes_socket_on_recv_error(self):
+        from netrecon import scanner as sc
+
+        fake = _ResetSocket()
+        with mock.patch.object(sc.socket, "create_connection", return_value=fake):
+            self.assertEqual(sc.banner_grab("127.0.0.1", 41022, 0.2, set()), "")
+        self.assertTrue(fake.closed)
+
+
 if __name__ == "__main__":
     unittest.main()
